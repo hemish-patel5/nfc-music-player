@@ -23,14 +23,13 @@ public:
             "/config/config.json"
     );
 
-    bool findByUid(
-        const String& uid,
-        DiscInfo& result
-    ) const;
+    int indexByUid(const String& uid) const;
 
     int getVersion() const;
 
     int getDiscCount() const;
+
+    const DiscInfo* discAt(int index) const;
 
 
 private:

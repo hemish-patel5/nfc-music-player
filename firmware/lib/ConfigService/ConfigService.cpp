@@ -95,9 +95,30 @@ bool ConfigService::load(
     }
 
 
-    Serial.print(
-        "[CONFIG] Version: "
-    );
+    // The original card may still have the two old songs and three empty slots.
+    const char* uids[] = {"048A1F2ACE2A81", "0463142ACE2A81", "04EEEE29CE2A81",
+                          "0413F629CE2A81", "0448FD29CE2A81"};
+    const char* titles[] = {"Snooze", "Saturn", "TWENTIES", "BIRDS OF A FEATHER", "Flatline"};
+    const char* oldFiles[] = {"/music/Loser.mp3", "/music/TESLA.mp3", "", "", ""};
+    bool legacy = _version == 1 && _discCount == 5;
+    for (int i = 0; legacy && i < 5; ++i)
+    {
+        legacy = _discs[i].uid == uids[i] && _discs[i].file == oldFiles[i]
+            && _storage.exists(String("/music/") + titles[i] + ".mp3");
+    }
+    if (legacy) Serial.println("[CONFIG] Using updated playlist in RAM");
+    for (int i = 0; i < _discCount; ++i)
+    {
+        DiscInfo& info = _discs[i];
+        if (legacy)
+        {
+            info.title = titles[i];
+            info.file = "/music/" + info.title + ".mp3";
+        }
+        Serial.printf("[DISC] %d %s -> %s\n", info.discId,
+                      info.uid.c_str(), info.file.c_str());
+    }
+    Serial.print("[CONFIG] Version: ");
 
     Serial.println(_version);
 
@@ -113,10 +134,7 @@ bool ConfigService::load(
 }
 
 
-bool ConfigService::findByUid(
-    const String& uid,
-    DiscInfo& result
-) const
+int ConfigService::indexByUid(const String& uid) const
 {
     String searchUid = uid;
 
@@ -127,16 +145,19 @@ bool ConfigService::findByUid(
     {
         if (_discs[i].uid == searchUid)
         {
-            result = _discs[i];
-
-            return true;
+            return i;
         }
     }
 
 
-    return false;
+    return -1;
 }
 
+
+const DiscInfo* ConfigService::discAt(int index) const
+{
+    return index >= 0 && index < _discCount ? &_discs[index] : nullptr;
+}
 
 int ConfigService::getVersion() const
 {

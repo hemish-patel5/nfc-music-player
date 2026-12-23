@@ -55,6 +55,28 @@ String lastUid = "";
 
 int volume = 10;
 
+int nextIndex = 0;
+int remaining = 0;
+bool ready = false;
+
+void playNext()
+{
+    // Count each slot once, even if its file is missing.
+    while (remaining > 0)
+    {
+        const DiscInfo* next = config.discAt(nextIndex);
+        nextIndex = (nextIndex + 1) % config.getDiscCount();
+        --remaining;
+        if (next && next->file.length() && audio.play(next->file))
+        {
+            lastUid = next->uid;
+            return;
+        }
+    }
+    lastUid = "";
+    Serial.println("[PLAYER] Playlist finished");
+}
+
 
 // =====================================
 // Setup
@@ -143,7 +165,14 @@ void setup()
     );
 
 
-    if (!storage.begin())
+    bool mounted = storage.begin();
+    for (int retry = 1; !mounted && retry <= 2; ++retry)
+    {
+        Serial.println("[SD] Retrying mount...");
+        delay(500);
+        mounted = storage.begin();
+    }
+    if (!mounted)
     {
         Serial.println(
             "[FAIL] SD"
@@ -156,6 +185,7 @@ void setup()
     Serial.println(
         "[ OK ] SD"
     );
+    storage.listDirectory("/music");
 
 
     // =================================
@@ -218,6 +248,7 @@ void setup()
 
     // Initial volume
     audio.setVolume(volume);
+    ready = true;
 
 
     Serial.println(
@@ -259,13 +290,23 @@ void setup()
 
 void loop()
 {
+    if (!ready)
+    {
+        delay(100);
+        return;
+    }
     // =================================
     // AUDIO
     // =================================
 
     // Very important:
     // this must run constantly
+    const bool wasPlaying = audio.isPlaying();
     audio.update();
+    if (wasPlaying && !audio.isPlaying())
+    {
+        playNext();
+    }
 
 
     // =================================
@@ -419,13 +460,8 @@ void loop()
     // Config lookup
     // =================================
 
-    DiscInfo disc;
-
-
-    if (!config.findByUid(
-        uid,
-        disc
-    ))
+    const int index = config.indexByUid(uid);
+    if (index < 0)
     {
         Serial.println(
             "[DISC] Unknown NFC disc"
@@ -439,9 +475,8 @@ void loop()
     }
 
 
-    Serial.print(
-        "[DISC] Disc #: "
-    );
+    const DiscInfo& disc = *config.discAt(index);
+    Serial.print("[DISC] Disc #: ");
 
     Serial.println(
         disc.discId
@@ -514,6 +549,9 @@ void loop()
     ))
     {
         lastUid = uid;
+        const int count = config.getDiscCount();
+        nextIndex = (index + 1) % count;
+        remaining = count - 1;
 
         Serial.println(
             "[PLAYER] PLAYING"
@@ -521,9 +559,9 @@ void loop()
     }
     else
     {
-        Serial.println(
-            "[PLAYER] Failed"
-        );
+        lastUid = "";
+        remaining = 0;
+        Serial.println("[PLAYER] Failed");
     }
 
 
