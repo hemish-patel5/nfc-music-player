@@ -2,6 +2,7 @@
 #include <SPI.h>
 
 #include "Pins.h"
+#include "AppConfig.h"
 
 #include "SdStorage.h"
 #include "ConfigService.h"
@@ -53,7 +54,7 @@ RotaryEncoder encoder(
 
 String lastUid = "";
 
-int volume = 10;
+int volume = AppConfig::DEFAULT_VOLUME;
 
 int nextIndex = 0;
 int remaining = 0;
@@ -260,7 +261,7 @@ void setup()
         "[VOLUME] "
     );
 
-    Serial.println(volume);
+    Serial.printf("%d / %d\n", volume, AppConfig::MAX_VOLUME);
 
 
     Serial.println();
@@ -325,7 +326,7 @@ void loop()
 
         case EncoderEvent::CLOCKWISE:
         {
-            if (volume < 20)
+            if (volume < AppConfig::MAX_VOLUME)
             {
                 volume++;
             }
@@ -354,7 +355,7 @@ void loop()
 
         case EncoderEvent::COUNTER_CLOCKWISE:
         {
-            if (volume > 0)
+            if (volume > AppConfig::MIN_VOLUME)
             {
                 volume--;
             }

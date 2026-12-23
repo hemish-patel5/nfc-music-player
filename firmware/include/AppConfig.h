@@ -2,7 +2,7 @@
 
 namespace AppConfig{
 
-constexpr int DEFAULT_VOLUME = 10;
+constexpr int DEFAULT_VOLUME = 18;
 constexpr int MIN_VOLUME = 0;
 constexpr int MAX_VOLUME = 20;
 

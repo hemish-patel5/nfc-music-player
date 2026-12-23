@@ -1,4 +1,5 @@
 #include "AudioPlayer.h"
+#include "../../include/AppConfig.h"
 
 #include <SD.h>
 
@@ -16,7 +17,7 @@ AudioPlayer::AudioPlayer(
       _output(nullptr),
       _initialised(false),
       _paused(false),
-      _volume(10)
+      _volume(AppConfig::DEFAULT_VOLUME)
 {
 }
 
@@ -101,6 +102,7 @@ bool AudioPlayer::play(
 
     // Stop previous song
     stop();
+    setVolume(_volume);
 
 
     if (!SD.exists(filename))
@@ -304,11 +306,7 @@ void AudioPlayer::resume()
             return;
         }
 
-        // Restore selected volume
-        float gain =
-            (_volume / 20.0f) * 0.50f;
-
-        _output->SetGain(gain);
+        setVolume(_volume);
     }
 
     _paused = false;
@@ -375,18 +373,7 @@ void AudioPlayer::setVolume(
     int volume
 )
 {
-    if (volume < 0)
-    {
-        volume = 0;
-    }
-
-    if (volume > 20)
-    {
-        volume = 20;
-    }
-
-
-    _volume = volume;
+    _volume = constrain(volume, AppConfig::MIN_VOLUME, AppConfig::MAX_VOLUME);
 
 
     if (_output == nullptr)
@@ -395,21 +382,8 @@ void AudioPlayer::setVolume(
     }
 
 
-    /*
-        Encoder range:
-
-        0  -> silent
-        10 -> ~25% gain
-        20 -> ~50% gain
-
-        We deliberately cap maximum gain
-        at 0.50 for the small speaker.
-    */
-
-    float gain =
-        (_volume / 20.0f) * 0.50f;
-
-
+    // Digital amplitude: 18 of 20 requests 0.90 gain.
+    const float gain = static_cast<float>(_volume) / AppConfig::MAX_VOLUME;
     _output->SetGain(gain);
 }
 
